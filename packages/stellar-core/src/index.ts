@@ -1,4 +1,26 @@
-import type { TransactionResult, Holder, AssetInfo } from '@stellarmint/web/types/stellar'
+export interface TransactionResult {
+  txHash: string
+  ledger: number
+  successful: boolean
+}
+
+export interface Holder {
+  address: string
+  balance: string
+  trustlineStatus: 'authorized' | 'frozen' | 'pending'
+}
+
+export interface AssetInfo {
+  assetCode: string
+  issuerPublicKey: string
+  amount: string
+  numAccounts: number
+  flags: {
+    authRequired: boolean
+    authRevocable: boolean
+    clawbackEnabled: boolean
+  }
+}
 
 export async function issueAsset(params: IssueAssetParams): Promise<IssuedAsset> {
   // TODO: implement
@@ -30,7 +52,10 @@ export async function freezeHolder(params: FreezeParams): Promise<TransactionRes
   throw new Error('Not implemented')
 }
 
-export async function getAssetHolders(assetCode: string, issuerPublicKey: string): Promise<Holder[]> {
+export async function getAssetHolders(
+  assetCode: string,
+  issuerPublicKey: string
+): Promise<Holder[]> {
   // TODO: implement
   throw new Error('Not implemented')
 }
