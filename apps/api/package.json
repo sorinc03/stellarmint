@@ -1,6 +1,6 @@
 {
   "name": "@stellarmint/api",
-  "description": "Simple H3.js project created with Arkstack.",
+  "description": "API for StellarMint, the open-source, no-code/low-code studio for issuing real-world asset tokens on the Stellar blockchain.",
   "type": "module",
   "version": "0.6.4",
   "base": true,
@@ -58,6 +58,7 @@
     "@types/node": "^25.6.2",
     "@types/pg": "^8.16.0",
     "eslint": "^10.3.0",
+    "parasito": "^0.1.8",
     "reflect-metadata": "^0.2.2",
     "source-map-support": "^0.5.21",
     "tsdown": "^0.22.0",

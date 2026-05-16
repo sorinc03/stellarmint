@@ -30,7 +30,7 @@ export default defineConfig({
     next: 'next',
   },
   resourcesDir: 'src/app/http/resources',
-  localStubsDir: 'node_modules/@arkstack/driver-h3/stubs',
+  localStubsDir: 'node_modules/@arkstack/driver-express/stubs',
   stubs: {
     resource: 'resource.stub',
     collection: 'resource.collection.stub',

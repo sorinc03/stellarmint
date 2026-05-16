@@ -1,1 +1,1005 @@
-# OpenAPI
+openapi: 3.1.0
+info:
+  title: StellarMint API
+  version: 0.1.0
+  description: REST API for StellarMint asset issuance, holder management, TOML generation, and KYC webhooks.
+servers:
+  - url: http://localhost:3000
+security:
+  - BearerAuth: []
+tags:
+  - name: assets
+    description: Asset issuance and lifecycle routes.
+  - name: holders
+    description: Holder trustline and compliance routes.
+  - name: toml
+    description: SEP-1 stellar.toml generation routes.
+  - name: webhooks
+    description: External provider webhook routes.
+paths:
+  /api/webhooks/kyc:
+    post:
+      tags:
+        - webhooks
+      security: []
+      summary: Receive a KYC provider webhook
+      description: Receives a webhook from a KYC provider such as Sumsub or Persona. Signature verification, normalized status parsing, KYC record creation, and automatic trustline approval are contributor tasks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+            example:
+              provider: sumsub
+              type: applicantReviewed
+              externalUserId: GABC123HOLDER
+              reviewResult:
+                reviewAnswer: GREEN
+      responses:
+        '200':
+          description: Webhook accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookResponse'
+              examples:
+                accepted:
+                  value:
+                    received: true
+                    provider: sumsub
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/assets:
+    post:
+      tags:
+        - assets
+      summary: Create an asset draft
+      description: Creates a StellarMint asset record for a future Stellar asset issuance. Native Stellar issuance and issuer account flag changes happen through later transaction-building flows and are still being implemented.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAssetRequest'
+            example:
+              assetCode: REALT
+              assetName: Lagos Apartment Real Estate Token
+              assetClass: real_estate
+              issuerPublicKey: GABC123ISSUER
+              network: testnet
+              supply: '1000000'
+              decimals: 0
+              complianceFlags:
+                flagAuthRequired: true
+                flagAuthRevocable: true
+                flagClawbackEnabled: true
+      responses:
+        '201':
+          description: Asset created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+              examples:
+                created:
+                  $ref: '#/components/examples/AssetExample'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    get:
+      tags:
+        - assets
+      summary: List assets
+      description: Returns asset records visible to the authenticated user. Filtering, pagination, and sorting are not specified by the current route stub and should be added explicitly when implemented.
+      responses:
+        '200':
+          description: Asset list.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Asset'
+              examples:
+                list:
+                  value:
+                    - id: ast_01
+                      assetCode: REALT
+                      assetName: Lagos Apartment Real Estate Token
+                      assetClass: real_estate
+                      issuerPublicKey: GABC123ISSUER
+                      network: testnet
+                      status: draft
+                      supply: '1000000'
+                      decimals: 0
+                      complianceFlags:
+                        flagAuthRequired: true
+                        flagAuthRevocable: true
+                        flagClawbackEnabled: true
+                      sorobanConfig:
+                        yieldScheduler: null
+                        vesting: null
+                        redemption: null
+                      tomlUrl: null
+                      createdAt: '2026-05-16T12:00:00.000Z'
+                      updatedAt: '2026-05-16T12:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/assets/{code}:
+    parameters:
+      - $ref: '#/components/parameters/AssetCode'
+    get:
+      tags:
+        - assets
+      summary: Get an asset
+      description: Returns one asset by Stellar asset code. The route should return 404 when the authenticated user cannot access an asset with that code.
+      responses:
+        '200':
+          description: Asset details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+              examples:
+                asset:
+                  $ref: '#/components/examples/AssetExample'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - assets
+      summary: Update an asset
+      description: Updates editable asset metadata and configuration. Changes that affect already-submitted Stellar transactions may require a separate signed transaction flow.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAssetRequest'
+            example:
+              assetName: Lagos Apartment Token
+              tomlUrl: https://issuer.example/.well-known/stellar.toml
+      responses:
+        '200':
+          description: Updated asset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+              examples:
+                updated:
+                  $ref: '#/components/examples/AssetExample'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+        - assets
+      summary: Archive an asset
+      description: Archives or deletes the StellarMint asset record. This does not remove a Stellar asset from the network; Stellar assets exist through issuer account and trustline state.
+      responses:
+        '200':
+          description: Asset archived or deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+              examples:
+                deleted:
+                  value:
+                    deleted: true
+                    code: REALT
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/assets/{code}/holders:
+    parameters:
+      - $ref: '#/components/parameters/AssetCode'
+    get:
+      tags:
+        - holders
+      summary: List asset holders
+      description: Returns holder addresses, balances, and trustline authorization status for an asset. Implementations should query Horizon for live trustline state and merge it with local holder events where needed.
+      responses:
+        '200':
+          description: Holder list.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Holder'
+              examples:
+                holders:
+                  value:
+                    - address: GABC123HOLDER
+                      balance: '2500'
+                      trustlineStatus: authorized
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/assets/{code}/holders/{address}/approve:
+    parameters:
+      - $ref: '#/components/parameters/AssetCode'
+      - $ref: '#/components/parameters/HolderAddress'
+    post:
+      tags:
+        - holders
+      summary: Approve a holder trustline
+      description: Approves a holder to receive the asset when Authorization Required is enabled. The implementation should submit or prepare a Stellar authorization transaction and log a holder event.
+      responses:
+        '200':
+          description: Holder approved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolderActionResponse'
+              examples:
+                approved:
+                  value:
+                    address: GABC123HOLDER
+                    assetCode: REALT
+                    status: authorized
+                    transactionHash: abc123testnethash
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/assets/{code}/holders/{address}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/AssetCode'
+      - $ref: '#/components/parameters/HolderAddress'
+    post:
+      tags:
+        - holders
+      summary: Revoke a holder trustline
+      description: Revokes authorization for a holder trustline when Authorization Revocable is enabled. This prevents future transfers involving that trustline according to Stellar authorization behavior.
+      responses:
+        '200':
+          description: Holder revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolderActionResponse'
+              examples:
+                revoked:
+                  value:
+                    address: GABC123HOLDER
+                    assetCode: REALT
+                    status: pending
+                    transactionHash: def456testnethash
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/assets/{code}/holders/{address}/freeze:
+    parameters:
+      - $ref: '#/components/parameters/AssetCode'
+      - $ref: '#/components/parameters/HolderAddress'
+    post:
+      tags:
+        - holders
+      summary: Freeze a holder
+      description: Freezes or locks a holder's asset trustline using Stellar authorization controls. Exact frozen-state semantics should be implemented in the Stellar service and reflected in holder events.
+      responses:
+        '200':
+          description: Holder frozen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolderActionResponse'
+              examples:
+                frozen:
+                  value:
+                    address: GABC123HOLDER
+                    assetCode: REALT
+                    status: frozen
+                    transactionHash: ghi789testnethash
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/assets/{code}/holders/bulk-approve:
+    parameters:
+      - $ref: '#/components/parameters/AssetCode'
+    post:
+      tags:
+        - holders
+      summary: Approve multiple holders
+      description: Approves multiple holder trustlines for the same asset. Implementations should validate every address and report per-address results when partial failure behavior is added.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkApproveRequest'
+            example:
+              addresses:
+                - GABC123HOLDER
+                - GDEF456HOLDER
+      responses:
+        '200':
+          description: Holders approved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkApproveResponse'
+              examples:
+                bulkApproved:
+                  value:
+                    assetCode: REALT
+                    approved:
+                      - address: GABC123HOLDER
+                        status: authorized
+                      - address: GDEF456HOLDER
+                        status: authorized
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/toml/generate:
+    post:
+      tags:
+        - toml
+      summary: Generate stellar.toml
+      description: Generates SEP-1 TOML from a structured issuer and currency configuration. The underlying `buildToml()` function is currently a contributor task.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TomlGenerateRequest'
+            example:
+              documentation:
+                orgName: Atlantic RWA Issuance Cooperative
+                orgUrl: https://example-rwa.issuer
+                orgDescription: Fictional issuer for StellarMint docs.
+              principals:
+                - name: Mariam Conteh
+                  email: mariam@example-rwa.issuer
+              currencies:
+                - code: REALT
+                  issuer: GABC123ISSUER
+                  name: Atlantic Property Token
+                  displayDecimals: 0
+      responses:
+        '200':
+          description: Generated TOML.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TomlGenerateResponse'
+              examples:
+                generated:
+                  value:
+                    toml: "VERSION = \"2.0.0\"\n\n[DOCUMENTATION]\nORG_NAME = \"Atlantic RWA Issuance Cooperative\"\n"
+                    valid: true
+                    errors: []
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/toml/preview:
+    get:
+      tags:
+        - toml
+      summary: Preview stellar.toml
+      description: Returns a preview of generated SEP-1 TOML for the authenticated user's current issuer or asset draft. Query parameters are not specified by the current route stub and should be documented when implemented.
+      responses:
+        '200':
+          description: TOML preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TomlGenerateResponse'
+              examples:
+                preview:
+                  value:
+                    toml: "VERSION = \"2.0.0\"\n\n[DOCUMENTATION]\nORG_NAME = \"Preview Issuer\"\n"
+                    valid: true
+                    errors: []
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    AssetCode:
+      name: code
+      in: path
+      required: true
+      description: Stellar asset code.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 12
+      example: REALT
+    HolderAddress:
+      name: address
+      in: path
+      required: true
+      description: Stellar public key for the holder account.
+      schema:
+        type: string
+      example: GABC123HOLDER
+  responses:
+    ValidationError:
+      description: Validation error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            validation:
+              value:
+                message: Invalid request payload.
+                code: VALIDATION_ERROR
+    Unauthenticated:
+      description: Missing or invalid bearer token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            unauthenticated:
+              value:
+                message: Authentication required.
+                code: UNAUTHENTICATED
+    Forbidden:
+      description: Authenticated user cannot perform this action.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            forbidden:
+              value:
+                message: Forbidden.
+                code: FORBIDDEN
+    NotFound:
+      description: Resource not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            notFound:
+              value:
+                message: Resource not found.
+                code: NOT_FOUND
+    ServerError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            serverError:
+              value:
+                message: Internal server error.
+                code: INTERNAL_SERVER_ERROR
+  examples:
+    AssetExample:
+      value:
+        id: ast_01
+        assetCode: REALT
+        assetName: Lagos Apartment Real Estate Token
+        assetClass: real_estate
+        issuerPublicKey: GABC123ISSUER
+        network: testnet
+        status: draft
+        supply: '1000000'
+        decimals: 0
+        complianceFlags:
+          flagAuthRequired: true
+          flagAuthRevocable: true
+          flagClawbackEnabled: true
+        sorobanConfig:
+          yieldScheduler:
+            yieldRate: 8.5
+            frequency: monthly
+            startDate: '2026-07-01'
+          vesting: null
+          redemption: null
+        tomlUrl: https://issuer.example/.well-known/stellar.toml
+        createdAt: '2026-05-16T12:00:00.000Z'
+        updatedAt: '2026-05-16T12:00:00.000Z'
+  schemas:
+    AssetClass:
+      type: string
+      enum:
+        - real_estate
+        - bond
+        - commodity
+        - carbon_credit
+        - fund_share
+        - equity
+    AssetNetwork:
+      type: string
+      enum:
+        - mainnet
+        - testnet
+    AssetStatus:
+      type: string
+      enum:
+        - draft
+        - deployed
+        - archived
+    ComplianceFlags:
+      type: object
+      required:
+        - flagAuthRequired
+        - flagAuthRevocable
+        - flagClawbackEnabled
+      properties:
+        flagAuthRequired:
+          type: boolean
+        flagAuthRevocable:
+          type: boolean
+        flagClawbackEnabled:
+          type: boolean
+    SorobanConfig:
+      type: object
+      properties:
+        yieldScheduler:
+          anyOf:
+            - type: object
+              required:
+                - yieldRate
+                - frequency
+                - startDate
+              properties:
+                yieldRate:
+                  type: number
+                frequency:
+                  type: string
+                  enum:
+                    - monthly
+                    - quarterly
+                    - annual
+                startDate:
+                  type: string
+                  format: date
+            - type: 'null'
+        vesting:
+          anyOf:
+            - type: object
+              required:
+                - cliffMonths
+                - vestingMonths
+                - cliffPercentage
+              properties:
+                cliffMonths:
+                  type: integer
+                vestingMonths:
+                  type: integer
+                cliffPercentage:
+                  type: number
+            - type: 'null'
+        redemption:
+          anyOf:
+            - type: object
+              required:
+                - maturityDate
+                - redemptionPrice
+                - redemptionCurrency
+              properties:
+                maturityDate:
+                  type: string
+                  format: date
+                redemptionPrice:
+                  type: string
+                redemptionCurrency:
+                  type: string
+            - type: 'null'
+    Asset:
+      type: object
+      required:
+        - id
+        - assetCode
+        - assetName
+        - assetClass
+        - issuerPublicKey
+        - network
+        - status
+        - complianceFlags
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        assetCode:
+          type: string
+          minLength: 1
+          maxLength: 12
+        assetName:
+          type: string
+        assetClass:
+          $ref: '#/components/schemas/AssetClass'
+        issuerPublicKey:
+          type: string
+        network:
+          $ref: '#/components/schemas/AssetNetwork'
+        status:
+          $ref: '#/components/schemas/AssetStatus'
+        supply:
+          type:
+            - string
+            - 'null'
+        decimals:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 7
+        complianceFlags:
+          $ref: '#/components/schemas/ComplianceFlags'
+        sorobanConfig:
+          $ref: '#/components/schemas/SorobanConfig'
+        tomlUrl:
+          type:
+            - string
+            - 'null'
+          format: uri
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateAssetRequest:
+      type: object
+      required:
+        - assetCode
+        - assetName
+        - assetClass
+        - issuerPublicKey
+      properties:
+        assetCode:
+          type: string
+          minLength: 1
+          maxLength: 12
+        assetName:
+          type: string
+        assetClass:
+          $ref: '#/components/schemas/AssetClass'
+        issuerPublicKey:
+          type: string
+        network:
+          $ref: '#/components/schemas/AssetNetwork'
+          default: testnet
+        status:
+          $ref: '#/components/schemas/AssetStatus'
+          default: draft
+        supply:
+          type: string
+        decimals:
+          type: integer
+          minimum: 0
+          maximum: 7
+        complianceFlags:
+          $ref: '#/components/schemas/ComplianceFlags'
+        sorobanConfig:
+          $ref: '#/components/schemas/SorobanConfig'
+        tomlUrl:
+          type: string
+          format: uri
+    UpdateAssetRequest:
+      type: object
+      properties:
+        assetName:
+          type: string
+        assetClass:
+          $ref: '#/components/schemas/AssetClass'
+        network:
+          $ref: '#/components/schemas/AssetNetwork'
+        status:
+          $ref: '#/components/schemas/AssetStatus'
+        supply:
+          type: string
+        decimals:
+          type: integer
+          minimum: 0
+          maximum: 7
+        complianceFlags:
+          $ref: '#/components/schemas/ComplianceFlags'
+        sorobanConfig:
+          $ref: '#/components/schemas/SorobanConfig'
+        tomlUrl:
+          type: string
+          format: uri
+    Holder:
+      type: object
+      required:
+        - address
+        - balance
+        - trustlineStatus
+      properties:
+        address:
+          type: string
+        balance:
+          type: string
+        trustlineStatus:
+          type: string
+          enum:
+            - authorized
+            - frozen
+            - pending
+    TomlDocumentation:
+      type: object
+      required:
+        - orgName
+        - orgUrl
+      properties:
+        orgName:
+          type: string
+        orgDba:
+          type: string
+        orgUrl:
+          type: string
+          format: uri
+        orgLogo:
+          type: string
+          format: uri
+        orgDescription:
+          type: string
+        orgAddress:
+          type: string
+        orgOfficialEmail:
+          type: string
+          format: email
+    TomlPrincipal:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        github:
+          type: string
+        twitter:
+          type: string
+    TomlCurrency:
+      type: object
+      required:
+        - code
+        - issuer
+        - name
+      properties:
+        code:
+          type: string
+        issuer:
+          type: string
+        displayDecimals:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        conditions:
+          type: string
+        image:
+          type: string
+          format: uri
+        fixedNumber:
+          type: number
+        collateralAddresses:
+          type: array
+          items:
+            type: string
+        attestationOfReserve:
+          type: string
+          format: uri
+    TomlGenerateRequest:
+      type: object
+      required:
+        - documentation
+        - currencies
+      properties:
+        documentation:
+          $ref: '#/components/schemas/TomlDocumentation'
+        principals:
+          type: array
+          items:
+            $ref: '#/components/schemas/TomlPrincipal'
+        currencies:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TomlCurrency'
+    BulkApproveRequest:
+      type: object
+      required:
+        - addresses
+      properties:
+        addresses:
+          type: array
+          minItems: 1
+          items:
+            type: string
+    ErrorResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+    WebhookResponse:
+      type: object
+      required:
+        - received
+      properties:
+        received:
+          type: boolean
+        provider:
+          type: string
+    DeleteResponse:
+      type: object
+      required:
+        - deleted
+        - code
+      properties:
+        deleted:
+          type: boolean
+        code:
+          type: string
+    HolderActionResponse:
+      type: object
+      required:
+        - address
+        - assetCode
+        - status
+      properties:
+        address:
+          type: string
+        assetCode:
+          type: string
+        status:
+          type: string
+          enum:
+            - authorized
+            - frozen
+            - pending
+        transactionHash:
+          type:
+            - string
+            - 'null'
+    BulkApproveResponse:
+      type: object
+      required:
+        - assetCode
+        - approved
+      properties:
+        assetCode:
+          type: string
+        approved:
+          type: array
+          items:
+            type: object
+            required:
+              - address
+              - status
+            properties:
+              address:
+                type: string
+              status:
+                type: string
+                enum:
+                  - authorized
+                  - frozen
+                  - pending
+    TomlGenerateResponse:
+      type: object
+      required:
+        - toml
+        - valid
+        - errors
+      properties:
+        toml:
+          type: string
+        valid:
+          type: boolean
+        errors:
+          type: array
+          items:
+            type: string
