@@ -142,9 +142,9 @@ Use ESLint and Prettier, and turn on auto-format on save in your editor. TypeScr
 
 Relevant config files:
 
-- [apps/api/eslint.config.js](../apps/api/eslint.config.js)
+<!-- - [apps/api/eslint.config.js](../apps/api/eslint.config.js)
 - [apps/web/eslint.config.mjs](../apps/web/eslint.config.mjs)
-- [.prettierrc](../.prettierrc)
+- [.prettierrc](../.prettierrc) -->
 
 ## Working On The Backend
 
